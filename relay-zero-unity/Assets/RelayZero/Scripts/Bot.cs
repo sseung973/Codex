@@ -31,9 +31,15 @@ namespace RelayZero
         RelayGame game;
         CharacterController body;
         HitZone[] zones;
+        Collider[] hitColliders;
+        readonly List<(Transform transform, Vector3 pivot)> legs = new List<(Transform, Vector3)>();
         Renderer[] renderers;
         MaterialPropertyBlock properties;
         Color[] baseEmission, baseColor;
+        bool[] emissive;
+        Color lastGlow = Color.black;
+        bool lastCue, walking, hitCollidersEnabled = true;
+        static readonly Color CueColor = Data.ColorOf("#edac58");
         LineRenderer warning, laser;
         Vector3 home, lastKnown, lockedAim;
         List<Vector3> path = new List<Vector3>();
@@ -79,16 +85,25 @@ namespace RelayZero
 
             Model = Geometry.Model("robot-" + (commander ? "commander" : role), transform, true);
             zones = Model.GetComponentsInChildren<HitZone>(true);
-            foreach (var z in zones)
+            hitColliders = new Collider[zones.Length];
+            for (int i = 0; i < zones.Length; i++)
+            {
+                var z = zones[i];
                 z.Bot = this;
+                hitColliders[i] = z.GetComponent<Collider>();
+                if (z.name == "leg")
+                    legs.Add((z.transform, new Vector3(z.GetComponent<MeshFilter>().sharedMesh.bounds.center.x, .8f, 0)));
+            }
             renderers = Model.GetComponentsInChildren<Renderer>(true);
             properties = new MaterialPropertyBlock();
             baseEmission = new Color[renderers.Length];
             baseColor = new Color[renderers.Length];
+            emissive = new bool[renderers.Length];
             for (int i = 0; i < renderers.Length; i++)
             {
                 var mat = renderers[i].sharedMaterial;
-                baseEmission[i] = mat && mat.HasProperty("_EmissionColor") ? mat.GetColor("_EmissionColor") : Color.black;
+                emissive[i] = mat && mat.HasProperty("_EmissionColor");
+                baseEmission[i] = emissive[i] ? mat.GetColor("_EmissionColor") : Color.black;
                 baseColor[i] = mat ? mat.color : Color.white;
             }
 
@@ -148,8 +163,7 @@ namespace RelayZero
             {
                 State = "Dead";
                 body.enabled = false;
-                foreach (var z in zones)
-                    z.GetComponent<Collider>().enabled = false;
+                SetHitColliders(false);
                 if (warning)
                     warning.gameObject.SetActive(false);
                 if (laser)
@@ -176,17 +190,25 @@ namespace RelayZero
 
         void AnimateLegs(bool moving)
         {
-            foreach (var zone in zones)
+            if (!moving && !walking)
+                return;
+            walking = moving;
+            float swing = moving ? Mathf.Sin(Animation * 9) * .24f * Mathf.Rad2Deg : 0;
+            foreach (var leg in legs)
             {
-                if (zone.name != "leg")
-                    continue;
-                float side = zone.GetComponent<MeshFilter>().sharedMesh.bounds.center.x;
-                float a = moving ? Mathf.Sin(Animation * 9 + (side > 0 ? 0 : Mathf.PI)) * .24f : 0;
-                var rotation = Quaternion.Euler(a * Mathf.Rad2Deg, 0, 0);
-                var pivot = new Vector3(side, .8f, 0);
-                zone.transform.localRotation = rotation;
-                zone.transform.localPosition = pivot - rotation * pivot;
+                var rotation = Quaternion.Euler(leg.pivot.x > 0 ? swing : -swing, 0, 0);
+                leg.transform.localRotation = rotation;
+                leg.transform.localPosition = leg.pivot - rotation * leg.pivot;
             }
+        }
+
+        void SetHitColliders(bool enabled)
+        {
+            if (hitCollidersEnabled == enabled)
+                return;
+            hitCollidersEnabled = enabled;
+            foreach (var collider in hitColliders)
+                collider.enabled = enabled;
         }
 
         public void Replica(float dt)
@@ -199,8 +221,7 @@ namespace RelayZero
                 transform.position = Vector3.Lerp(transform.position, ReplicaTarget, 1 - Mathf.Exp(-18 * dt));
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0, ReplicaYaw * Mathf.Rad2Deg, Alive ? 0 : 90), 1 - Mathf.Exp(-12 * dt));
             AnimateLegs(Alive && (transform.position - ReplicaTarget).sqrMagnitude > .004f);
-            foreach (var z in zones)
-                z.GetComponent<Collider>().enabled = Alive;
+            SetHitColliders(Alive);
         }
 
         public void Tick(float dt)
@@ -220,8 +241,7 @@ namespace RelayZero
                     Model.transform.localRotation = Quaternion.identity;
                     Model.transform.localPosition = Vector3.zero;
                     body.enabled = true;
-                    foreach (var z in zones)
-                        z.GetComponent<Collider>().enabled = true;
+                    SetHitColliders(true);
                 }
 
                 return;
@@ -456,13 +476,23 @@ namespace RelayZero
 
         void Glow(Color c)
         {
+            bool cue = Cue > 0;
+            if (c == lastGlow && cue == lastCue)
+                return;
+            lastGlow = c;
+            lastCue = cue;
             for (int i = 0; i < renderers.Length; i++)
             {
                 var r = renderers[i];
-                if (!r || !r.sharedMaterial)
+                if (!r)
                     continue;
+                if (c == Color.black && !cue)
+                {
+                    r.SetPropertyBlock(null);
+                    continue;
+                }
                 properties.SetColor("_EmissionColor", baseEmission[i] + c);
-                properties.SetColor("_Color", Cue > 0 && !r.sharedMaterial.HasProperty("_EmissionColor") ? Data.ColorOf("#edac58") : baseColor[i]);
+                properties.SetColor("_Color", cue && !emissive[i] ? CueColor : baseColor[i]);
                 r.SetPropertyBlock(properties);
             }
         }

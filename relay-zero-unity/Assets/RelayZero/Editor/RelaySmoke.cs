@@ -55,6 +55,7 @@ namespace RelayZero.Editor
                 var vertices = softened.vertices;
                 var normals = softened.normals;
                 var indices = softened.triangles;
+                Require(softened.uv.Length == vertices.Length, "rounded render geometry has surface texture coordinates");
                 for (int i = 0; i < vertices.Length; i++)
                     Require(Mathf.Abs(normals[i].magnitude - 1) < .001f, "rounded normals remain normalized");
                 for (int i = 0; i < indices.Length; i += 3)
@@ -137,6 +138,10 @@ namespace RelayZero.Editor
 
         static void CheckMap(RelayGame game)
         {
+            var stencil = game.World.transform.Find("Painted floor / " + game.MapId);
+            Require(stencil && stencil.GetComponent<Renderer>().sharedMaterial.mainTexture,
+                "entry stencil renders from the bundled texture on " + game.MapId);
+            Require(!stencil.GetComponent<Collider>(), "painted floor does not change collision");
             Require(game.Bots.Count == 3, "three practice targets on " + game.MapId);
             foreach (var bot in game.Bots)
             {

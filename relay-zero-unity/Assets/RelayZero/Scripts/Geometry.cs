@@ -15,17 +15,19 @@ namespace RelayZero
             public Mesh[] Meshes;
             public Mesh[] RenderMeshes;
             public Material[] Materials;
+            public Dictionary<int, Mesh> RobotBatches;
+            public HashSet<int> BatchedParts;
         }
 
         static readonly Dictionary<string, Template> Cache = new Dictionary<string, Template>();
-        static Template Load(string name)
+        static Template Load(string name, ModelData data = null)
         {
             Template t;
             if (Cache.TryGetValue(name, out t))
                 return t;
             t = new Template
             {
-                Data = Data.Read<ModelData>(name)
+                Data = data ?? Data.Read<ModelData>(name)
             };
             t.Meshes = new Mesh[t.Data.parts.Length];
             t.RenderMeshes = new Mesh[t.Data.parts.Length];
@@ -41,6 +43,7 @@ namespace RelayZero
                     m.SetColor("_EmissionColor", Data.C(s.emission));
                     m.SetFloat("_Metallic", s.metallic);
                     m.SetFloat("_Glossiness", 1 - s.roughness);
+                    SurfaceArt.Configure(m, name, s.name);
                 }
 
                 t.Materials[i] = m;
@@ -61,7 +64,7 @@ namespace RelayZero
                 var mesh = new Mesh
                 {
                     name = p.name,
-                    indexFormat = IndexFormat.UInt32
+                    indexFormat = v.Length > ushort.MaxValue ? IndexFormat.UInt32 : IndexFormat.UInt16
                 };
                 mesh.vertices = v;
                 mesh.triangles = p.triangles;
@@ -69,6 +72,12 @@ namespace RelayZero
                     mesh.normals = n;
                 else
                     mesh.RecalculateNormals();
+                if (p.normals.Length != p.vertices.Length)
+                    n = mesh.normals;
+                var uv = new Vector2[v.Length];
+                for (int j = 0; j < v.Length; j++)
+                    uv[j] = SurfaceArt.Project(v[j], n[j]);
+                mesh.uv = uv;
                 mesh.RecalculateBounds();
                 t.Meshes[i] = mesh;
                 float radius = name.StartsWith("weapon-") ? .018f : name.StartsWith("robot-") || name.StartsWith("operative-") ? .045f : .06f;
@@ -82,6 +91,12 @@ namespace RelayZero
         public static GameObject Model(string name, Transform parent, bool targets = false)
         {
             var t = Load(name);
+            var profile = VisualOverrides.Current;
+            var entry = profile ? VisualOverrides.Find(profile.models, name) : null;
+            // Imported prefabs retain their current replacement path. Batch only the default robot body.
+            bool batch = targets && entry == null;
+            if (batch)
+                PrepareRobotBatches(t);
             var root = new GameObject(name);
             if (parent)
                 root.transform.SetParent(parent, false);
@@ -91,11 +106,8 @@ namespace RelayZero
                 var go = new GameObject(p.name);
                 go.transform.SetParent(root.transform, false);
                 go.layer = targets ? TargetLayer : name.StartsWith("weapon-") ? ViewLayer : 0;
-                var filter = go.AddComponent<MeshFilter>();
-                filter.sharedMesh = t.RenderMeshes[i];
-                var renderer = go.AddComponent<MeshRenderer>();
-                renderer.sharedMaterial = t.Materials[p.material];
-                renderer.shadowCastingMode = targets ? ShadowCastingMode.On : ShadowCastingMode.Off;
+                if (!batch || !t.BatchedParts.Contains(i))
+                    AddRenderer(go, t.RenderMeshes[i], t.Materials[p.material], targets);
                 go.SetActive(p.enabled);
                 if (targets)
                 {
@@ -110,8 +122,14 @@ namespace RelayZero
                 }
             }
 
-            var profile = VisualOverrides.Current;
-            var entry = profile ? VisualOverrides.Find(profile.models, name) : null;
+            if (batch)
+                foreach (var pair in t.RobotBatches)
+                {
+                    var go = new GameObject(pair.Value.name);
+                    go.transform.SetParent(root.transform, false);
+                    AddRenderer(go, pair.Value, t.Materials[pair.Key], true);
+                }
+
             if (entry != null)
             {
                 Bounds bounds = new Bounds();
@@ -143,9 +161,67 @@ namespace RelayZero
             return root;
         }
 
-        public static GameObject Arena(string name)
+        static MeshRenderer AddRenderer(GameObject go, Mesh mesh, Material material, bool castsShadows)
         {
-            var t = Load(name);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = go.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = castsShadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
+            return renderer;
+        }
+
+        static void PrepareRobotBatches(Template template)
+        {
+            if (template.RobotBatches != null)
+                return;
+            var groups = new Dictionary<int, List<int>>();
+            for (int i = 0; i < template.Data.parts.Length; i++)
+            {
+                var part = template.Data.parts[i];
+                if (!part.enabled || part.name == "leg" || part.shield || part.weakpoint || part.name.Contains("shield"))
+                    continue;
+                if (!groups.TryGetValue(part.material, out var group))
+                    groups.Add(part.material, group = new List<int>());
+                group.Add(i);
+            }
+
+            template.RobotBatches = new Dictionary<int, Mesh>();
+            template.BatchedParts = new HashSet<int>();
+            foreach (var pair in groups)
+            {
+                if (pair.Value.Count < 2)
+                    continue;
+                var parts = new CombineInstance[pair.Value.Count];
+                for (int i = 0; i < parts.Length; i++)
+                {
+                    int index = pair.Value[i];
+                    parts[i].mesh = template.RenderMeshes[index];
+                    template.BatchedParts.Add(index);
+                }
+                var mesh = Combine("Body / " + template.Materials[pair.Key].name, parts);
+                template.RobotBatches.Add(pair.Key, mesh);
+            }
+        }
+
+        static Mesh Combine(string name, CombineInstance[] parts)
+        {
+            int vertices = 0;
+            foreach (var part in parts)
+                vertices += part.mesh.vertexCount;
+            var mesh = new Mesh
+            {
+                name = name,
+                indexFormat = vertices > ushort.MaxValue ? IndexFormat.UInt32 : IndexFormat.UInt16
+            };
+            // All exported part vertices are already in the model's coordinate space.
+            mesh.CombineMeshes(parts, true, false);
+            mesh.UploadMeshData(true);
+            return mesh;
+        }
+
+        public static GameObject Arena(string name, ArenaData data = null)
+        {
+            var t = Load(name, data);
             var root = new GameObject("Arena / " + name);
             var owned = root.AddComponent<RuntimeOwnedAssets>();
             var combine = new Dictionary<int, List<CombineInstance>>();
@@ -164,7 +240,7 @@ namespace RelayZero
                 {
                     if (!combine.ContainsKey(p.material))
                         combine[p.material] = new List<CombineInstance>();
-                    combine[p.material].Add(new CombineInstance { mesh = t.RenderMeshes[i], transform = Matrix4x4.identity });
+                    combine[p.material].Add(new CombineInstance { mesh = t.RenderMeshes[i] });
                 }
 
                 if (p.solid && p.enabled)
@@ -181,18 +257,14 @@ namespace RelayZero
                 var go = new GameObject("Batched / " + t.Data.materials[pair.Key].name);
                 go.transform.SetParent(root.transform, false);
                 go.layer = WorldLayer;
-                var m = new Mesh
-                {
-                    name = go.name,
-                    indexFormat = IndexFormat.UInt32
-                };
-                m.CombineMeshes(pair.Value.ToArray(), true, true);
+                var m = Combine(go.name, pair.Value.ToArray());
                 owned.Assets.Add(m);
-                go.AddComponent<MeshFilter>().sharedMesh = m;
-                go.AddComponent<MeshRenderer>().sharedMaterial = t.Materials[pair.Key];
+                bool lit = !t.Data.materials[pair.Key].unlit;
+                AddRenderer(go, m, t.Materials[pair.Key], lit).receiveShadows = lit;
                 go.isStatic = true;
             }
 
+            SurfaceArt.PlaceEntryStencil(root.transform, name);
             return root;
         }
 
@@ -233,6 +305,9 @@ namespace RelayZero
 
                 foreach (var m in t.Materials)
                     UnityEngine.Object.Destroy(m);
+                if (t.RobotBatches != null)
+                    foreach (var m in t.RobotBatches.Values)
+                        UnityEngine.Object.Destroy(m);
             }
 
             Cache.Clear();

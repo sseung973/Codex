@@ -28,6 +28,8 @@ namespace RelayZero
         public LineRenderer ObjectiveRing;
         readonly List<EMPProjectile> grenades = new List<EMPProjectile>();
         readonly Queue<Blast> blasts = new Queue<Blast>();
+        readonly List<Light> fillLights = new List<Light>(4);
+        Light keyLight;
         int pendingDeaths;
         float damageCooldown, empCooldown, hudClock, frameWindow, frameSum;
         int frameCount, healthy, actualQuality = 1;
@@ -121,21 +123,24 @@ namespace RelayZero
                 Destroy(World);
             }
 
-            foreach (var l in FindObjectsOfType<Light>())
-                Destroy(l.gameObject);
+            fillLights.Clear();
+            keyLight = null;
             MapId = id;
             Arena = Data.Read<ArenaData>(id);
-            World = Geometry.Arena(id);
+            World = Geometry.Arena(id, Arena);
             Player.Camera.backgroundColor = Data.ColorOf(Arena.clear);
             Player.Camera.clearFlags = CameraClearFlags.SolidColor;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = Player.Camera.backgroundColor;
-            RenderSettings.fogDensity = id == "cargo" ? .003f : id == "nexus" ? .004f : .009f;
+            RenderSettings.fogDensity = id == "cargo" ? .004f : id == "nexus" ? .008f : .013f;
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(.63f, .7f, .76f) * (id == "cargo" ? 1.05f : id == "nexus" ? .95f : .8f);
-            RenderSettings.ambientEquatorColor = new Color(.38f, .43f, .47f);
-            RenderSettings.ambientGroundColor = new Color(.12f, .15f, .16f);
+            RenderSettings.ambientSkyColor = id == "cargo" ? new Color(.70f, .76f, .83f)
+                : id == "nexus" ? new Color(.55f, .73f, .82f) : new Color(.61f, .53f, .48f);
+            RenderSettings.ambientEquatorColor = id == "foundry" ? new Color(.42f, .32f, .27f)
+                : id == "nexus" ? new Color(.29f, .44f, .51f) : new Color(.44f, .48f, .51f);
+            RenderSettings.ambientGroundColor = id == "foundry" ? new Color(.23f, .16f, .12f)
+                : new Color(.16f, .21f, .24f);
             foreach (var source in Arena.lights)
             {
                 if (source.type == 3)
@@ -148,13 +153,18 @@ namespace RelayZero
                 {
                     l.type = LightType.Directional;
                     l.transform.rotation = Quaternion.LookRotation(Data.V(source.direction));
-                    l.shadows = LightShadows.None;
+                    l.intensity *= id == "cargo" ? .85f : .74f;
+                    l.renderMode = LightRenderMode.ForcePixel;
+                    keyLight = l;
                 }
                 else
                 {
                     l.type = LightType.Point;
                     l.transform.position = Data.V(source.p);
                     l.range = Mathf.Min(source.range, 20);
+                    l.renderMode = LightRenderMode.ForceVertex;
+                    l.cullingMask &= ~(1 << Geometry.ViewLayer);
+                    fillLights.Add(l);
                 }
             }
 
@@ -409,6 +419,9 @@ namespace RelayZero
             }
 
             SampleGraphics(Time.unscaledDeltaTime);
+            bool drawWeapon = Guns.View.gameObject.activeInHierarchy;
+            if (Player.WeaponCamera.enabled != drawWeapon)
+                Player.WeaponCamera.enabled = drawWeapon;
         }
 
         void UpdateObjective(float dt)
@@ -695,8 +708,9 @@ namespace RelayZero
 
         public void ApplySettings()
         {
-            actualQuality = Settings.quality;
-            healthy = 0;
+            actualQuality = Mathf.Clamp(Settings.quality, 0, 2);
+            frameWindow = frameSum = 0;
+            frameCount = healthy = 0;
             ApplyGraphics();
         }
 
@@ -704,16 +718,13 @@ namespace RelayZero
         {
             QualitySettings.antiAliasing = actualQuality == 0 ? 2 : 4;
             QualitySettings.shadows = actualQuality == 2 ? ShadowQuality.All : ShadowQuality.Disable;
-            QualitySettings.shadowDistance = 45;
+            QualitySettings.shadowDistance = 32;
             QualitySettings.shadowResolution = ShadowResolution.Medium;
-            QualitySettings.pixelLightCount = actualQuality == 2 ? 4 : 1;
-            foreach (var l in FindObjectsOfType<Light>())
-            {
-                if (l.type == LightType.Point)
-                    l.enabled = actualQuality == 2;
-                if (l.type == LightType.Directional)
-                    l.shadows = actualQuality == 2 ? LightShadows.Soft : LightShadows.None;
-            }
+            QualitySettings.pixelLightCount = 1;
+            if (keyLight)
+                keyLight.shadows = actualQuality == 2 ? LightShadows.Soft : LightShadows.None;
+            foreach (var light in fillLights)
+                light.enabled = actualQuality > 0;
         }
 
         void SampleGraphics(float dt)
@@ -736,10 +747,12 @@ namespace RelayZero
                     ApplyGraphics();
                 }
             }
-            else if (average < .018f && ++healthy >= 5)
+            else if (average >= .018f)
+                healthy = 0;
+            else if (++healthy >= 5)
             {
                 healthy = 0;
-                if (actualQuality < Settings.quality)
+                if (actualQuality < Mathf.Clamp(Settings.quality, 0, 2))
                 {
                     actualQuality++;
                     ApplyGraphics();

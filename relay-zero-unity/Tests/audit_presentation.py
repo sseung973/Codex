@@ -74,15 +74,28 @@ def main():
         assert raw[:8] == b'\x89PNG\r\n\x1a\n', path
         w, h, depth, kind = struct.unpack('>IIBB', raw[16:26])
         assert w > 0 and h > 0 and depth == 8 and kind in (4, 6), path
-    for shader in ("RelaySurface", "RelayUnlit", "RelayWorldText"):
+    for shader in ("RelaySurface", "RelayUnlit", "RelayWorldText", "RelayStencil"):
         assert (ROOT / "Resources" / (shader + ".shader")).is_file(), shader
+    surface_dir = ROOT / "Resources" / "Surfaces"
+    surfaces = ("foundry", "cargo", "nexus", "alloy", "enamel", "grip",
+                "foundry-mark", "cargo-mark", "nexus-mark")
+    for name in surfaces:
+        is_stencil = name.endswith("-mark")
+        path = surface_dir / (name + ".png")
+        raw = path.read_bytes()
+        assert raw[:8] == b'\x89PNG\r\n\x1a\n', path
+        w, h, depth, kind = struct.unpack('>IIBB', raw[16:26])
+        assert (w, h, depth, kind) == ((512, 256, 8, 6) if is_stencil else (256, 256, 8, 2)), path
+        meta = path.with_suffix(".png.meta").read_text()
+        assert "enableMipMap: 1" in meta and f"sRGBTexture: {int(is_stencil)}" in meta, path
     guids = []
     for path in ROOT.rglob("*.meta"):
         found = re.search(r'^guid: ([0-9a-f]{32})$', path.read_text(), re.M)
         assert found, path
         guids.append(found.group(1))
     assert len(guids) == len(set(guids)), "Duplicate Unity asset GUIDs"
-    print(f"PASS: {models} models, {triangles} triangles, {len(strings)} text literals, {len(icons)} alpha PNGs, shaders and {len(guids)} unique asset GUIDs")
+    print(f"PASS: {models} models, {triangles} triangles, {len(strings)} text literals, "
+          f"{len(icons)} UI images, {len(surfaces)} surface images, shaders and {len(guids)} unique asset GUIDs")
 
 
 if __name__ == "__main__":

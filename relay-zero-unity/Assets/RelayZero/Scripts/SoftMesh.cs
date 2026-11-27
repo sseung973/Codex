@@ -12,16 +12,35 @@ namespace RelayZero
             var input = source.vertices;
             var normals = source.normals;
             var indices = source.triangles;
+            // Record each vertex's triangle neighbors once. A box is isolated if
+            // every triangle touching its vertices stays within its 24-vertex range.
+            var firstNeighbor = new int[input.Length];
+            var lastNeighbor = new int[input.Length];
+            for (int i = 0; i < input.Length; i++)
+                firstNeighbor[i] = lastNeighbor[i] = i;
+            for (int t = 0; t < indices.Length; t += 3)
+            {
+                int a = indices[t], b = indices[t + 1], c = indices[t + 2];
+                int min = Mathf.Min(a, Mathf.Min(b, c));
+                int max = Mathf.Max(a, Mathf.Max(b, c));
+                for (int j = 0; j < 3; j++)
+                {
+                    int index = indices[t + j];
+                    firstNeighbor[index] = Mathf.Min(firstNeighbor[index], min);
+                    lastNeighbor[index] = Mathf.Max(lastNeighbor[index], max);
+                }
+            }
             var v = new List<Vector3>();
             var n = new List<Vector3>();
             var uv = new List<Vector2>();
             var tri = new List<int>();
             var remap = new Dictionary<int, int>();
             var replaced = new bool[input.Length];
+            var axes = new Vector3[3];
             bool changed = false;
             for (int start = 0; start + 24 <= input.Length;)
             {
-                if (!BoxAxes(input, normals, start, out var center, out var axes, out var half))
+                if (!BoxAxes(input, normals, start, axes, out var center, out var half))
                 {
                     start++;
                     continue;
@@ -29,13 +48,9 @@ namespace RelayZero
 
                 // Every face must be isolated from other primitives in the merged source mesh.
                 bool isolated = true;
-                for (int t = 0; t < indices.Length; t += 3)
+                for (int i = start; i < start + 24; i++)
                 {
-                    int count = 0;
-                    for (int j = 0; j < 3; j++)
-                        if (indices[t + j] >= start && indices[t + j] < start + 24)
-                            count++;
-                    if (count != 0 && count != 3)
+                    if (firstNeighbor[i] < start || lastNeighbor[i] >= start + 24)
                     {
                         isolated = false;
                         break;
@@ -64,6 +79,7 @@ namespace RelayZero
 
             if (!changed)
                 return source;
+            var sourceUV = source.uv;
             for (int i = 0; i < indices.Length; i += 3)
             {
                 if (replaced[indices[i]])
@@ -77,7 +93,7 @@ namespace RelayZero
                         remap[old] = index;
                         v.Add(input[old]);
                         n.Add(normals[old]);
-                        uv.Add(Vector2.zero);
+                        uv.Add(sourceUV.Length == input.Length ? sourceUV[old] : SurfaceArt.Project(input[old], normals[old]));
                     }
 
                     tri.Add(index);
@@ -87,7 +103,7 @@ namespace RelayZero
             var mesh = new Mesh
             {
                 name = source.name + " / softened",
-                indexFormat = IndexFormat.UInt32
+                indexFormat = v.Count > ushort.MaxValue ? IndexFormat.UInt32 : IndexFormat.UInt16
             };
             mesh.SetVertices(v);
             mesh.SetNormals(n);
@@ -97,11 +113,10 @@ namespace RelayZero
             return mesh;
         }
 
-        static bool BoxAxes(Vector3[] p, Vector3[] n, int start, out Vector3 center, out Vector3[] axes, out Vector3 half)
+        static bool BoxAxes(Vector3[] p, Vector3[] n, int start, Vector3[] axes, out Vector3 center, out Vector3 half)
         {
             center = Vector3.zero;
             half = Vector3.zero;
-            axes = new Vector3[3];
             if (n.Length != p.Length)
                 return false;
             for (int i = 0; i < 24; i++)
@@ -194,9 +209,10 @@ namespace RelayZero
                             var core = new Vector3(Mathf.Clamp(point.x, -inner.x, inner.x), Mathf.Clamp(point.y, -inner.y, inner.y), Mathf.Clamp(point.z, -inner.z, inner.z));
                             var normal = (point - core).normalized;
                             point = core + normal * radius;
-                            vertices.Add(center + axes[0] * point.x + axes[1] * point.y + axes[2] * point.z);
+                            var position = center + axes[0] * point.x + axes[1] * point.y + axes[2] * point.z;
+                            vertices.Add(position);
                             normals.Add(axes[0] * normal.x + axes[1] * normal.y + axes[2] * normal.z);
-                            uv.Add(new Vector2((float)x / 3, (float)y / 3));
+                            uv.Add(SurfaceArt.Project(position, axes[face]));
                         }
 
                     for (int y = 0; y < 3; y++)

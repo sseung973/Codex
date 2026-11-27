@@ -188,6 +188,7 @@ namespace RelayZero
         public bool PrimaryOwned;
         public float Cooldown, Heat, Spread, Ads, Swing;
         public Transform View;
+        readonly Dictionary<string, GameObject> viewModels = new Dictionary<string, GameObject>();
         GameObject model;
         float idle, kick, phase;
         bool held, pendingSwing, blockTrigger;
@@ -287,12 +288,14 @@ namespace RelayZero
                 return;
             shown = Current.Spec.id;
             if (model)
-            {
                 model.SetActive(false);
-                UnityEngine.Object.Destroy(model);
+            if (!viewModels.TryGetValue(shown, out model))
+            {
+                model = Geometry.Model("weapon-" + shown, View);
+                viewModels.Add(shown, model);
             }
-
-            model = Geometry.Model("weapon-" + shown, View);
+            else
+                model.SetActive(true);
         }
 
         public void Resupply(int count)
