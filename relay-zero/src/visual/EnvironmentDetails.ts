@@ -3,7 +3,7 @@ import type { Level } from "../world/Level";
 import { buildFacilityProps } from "./FacilityProps";
 import { maps } from "../world/MapData";
 import { gameTheme } from "./GameTheme";
-/** Visual-only dressing: existing collision meshes, spawn positions and navigation are untouched. */
+/** Mounted architectural details, plus collision on the deck's existing guard rails. */
 export function buildEnvironmentDetails(level: Level): void {
   const theme = maps[level.mapId];
   const c = {
@@ -48,7 +48,7 @@ export function buildEnvironmentDetails(level: Level): void {
   const paint = level.material("structural painted metal", c.paint);
   for (const x of [-9.5, 9.5]) {
     for (const z of [-12, -6, 0, 12, 18]) {
-      box("floor lane module", x, 0.006, z, 3.3, 0.008, 5.25, paint);
+      box("floor lane module", x, 0.002, z, 3.3, 0.008, 5.25, paint);
       for (const edge of [-1, 1])
         // Clear the transverse floor seam: near-coplanar strips flickered at their crossings.
         box(
@@ -76,20 +76,20 @@ export function buildEnvironmentDetails(level: Level): void {
   // Recessed panel rhythm stays attached to the enclosing walls.
   for (const x of level.mapId === "cargo" ? [] : [-21.43, 21.43]) {
     for (const z of [-17, -7, 3, 13]) {
-      box("wall concrete panel", x, 2.25, z, 0.04, 3.8, 7.7, concrete);
-      box("wall base skirting", x, 0.25, z, 0.08, 0.32, 8, dark);
+      box("wall concrete panel", x, 2.25, z, 0.16, 3.8, 7.7, concrete);
+      box("wall base skirting", x, 0.25, z, 0.16, 0.32, 8, dark);
       for (const dz of [-4.1, 4.1])
         box("blue structural upright", x, 4.4, z + dz, 0.13, 8.4, 0.32, paint);
     }
   }
   for (const x of level.mapId === "cargo" ? [] : [-16, -8, 0, 8, 16]) {
-    box("rear concrete panel", x, 3.2, 21.44, 7.55, 5.6, 0.035, concrete);
-    box("upper service fascia", x, 7.45, 21.38, 7.55, 0.7, 0.06, paint);
+    box("rear concrete panel", x, 3.2, 21.5, 7.55, 5.6, 0.14, concrete);
+    box("upper service fascia", x, 7.45, 21.44, 7.55, 0.7, 0.15, paint);
   }
   // Light ceiling cassettes: open central slots retain directional illumination.
   for (const x of level.mapId === "cargo" ? [] : [-16, -8, 8, 16])
     for (const z of [-15, -3, 9, 19])
-      box("ceiling cassette", x, 10.6, z, 6.8, 0.16, 8.3, concrete);
+      box("ceiling cassette", x, 9.49, z, 6.8, 0.16, 8.3, concrete);
   // Existing cores get a recessed vertical amber panel rather than a new obstruction.
   const core = level.solids.find((m) =>
     /^(relay core|nexus core)$/.test(m.name),
@@ -135,11 +135,11 @@ export function buildEnvironmentDetails(level: Level): void {
   // Wall-mounted systems sit inside the existing perimeter, above playable head height.
   for (const x of level.mapId === "cargo" ? [] : [-21.42, 21.42])
     for (const z of [-17, -7, 3, 13]) {
-      box("wall service panel", x, 4.9, z, 0.08, 2.2, 5.4, dark);
+      box("wall service panel", x, 4.9, z, 0.18, 2.2, 5.4, dark);
       for (let i = 0; i < 5; i++)
         box(
           "vent fin",
-          x + (x < 0 ? 0.07 : -0.07),
+          x + (x < 0 ? 0.11 : -0.11),
           4.4 + i * 0.22,
           z,
           0.06,
@@ -149,7 +149,7 @@ export function buildEnvironmentDetails(level: Level): void {
         );
       box(
         "service light",
-        x + (x < 0 ? 0.08 : -0.08),
+        x + (x < 0 ? 0.12 : -0.12),
         6.13,
         z,
         0.07,
@@ -161,9 +161,11 @@ export function buildEnvironmentDetails(level: Level): void {
   // Overhead structural rhythm and distant skyline, not additional movement obstacles.
   for (const z of level.mapId === "cargo" ? [] : [-16, -4, 8, 19]) {
     box("overhead truss", 0, 9.3, z, 43, 0.28, 0.3, dark);
+    for (const x of [-21.48, 21.48])
+      box("truss wall mount", x, 8.57, z, 0.46, 1.68, 0.65, steel);
     for (const x of [-14, 0, 14]) {
-      box("hanging luminaire", x, 9.07, z, 4, 0.15, 0.75, steel);
-      box("luminaire diffuser", x, 8.97, z, 3.6, 0.025, 0.52, white);
+      box("hanging luminaire", x, 9.1, z, 4, 0.15, 0.75, steel);
+      box("luminaire diffuser", x, 9.015, z, 3.6, 0.025, 0.52, white);
     }
   }
   for (const x of [-28, 28])
@@ -171,9 +173,9 @@ export function buildEnvironmentDetails(level: Level): void {
       box("outer facility", x, 5 + i, -8 + i * 12, 6, 10 + i * 2, 7, dark);
   // Entry portal dressing is attached to the existing back wall.
   for (const x of [-4.2, 4.2])
-    box("entry jamb", x, 2.5, -21.35, 0.24, 5, 0.16, steel);
-  box("entry lintel", 0, 5.05, -21.35, 8.6, 0.25, 0.16, steel);
-  box("entry light", 0, 4.8, -21.23, 7.7, 0.05, 0.04, blue);
+    box("entry jamb", x, 2.5, -21.42, 0.24, 5, 0.22, steel);
+  box("entry lintel", 0, 5.05, -21.42, 8.6, 0.25, 0.22, steel);
+  box("entry light", 0, 4.95, -21.3, 7.7, 0.05, 0.035, blue);
   for (const x of [-2.8, 2.8])
     for (let i = 0; i < 6; i++)
       box(
@@ -195,7 +197,7 @@ export function buildEnvironmentDetails(level: Level): void {
       "cover safety band",
       p.x,
       p.y + b.y * 0.65,
-      p.z - b.z - 0.022,
+      p.z - b.z - 0.009,
       b.x * 1.7,
       0.075,
       0.025,
@@ -206,7 +208,7 @@ export function buildEnvironmentDetails(level: Level): void {
         "cover corner plate",
         p.x + sign * b.x * 0.83,
         p.y,
-        p.z - b.z - 0.04,
+        p.z - b.z - 0.012,
         0.07,
         b.y * 1.65,
         0.035,
@@ -216,21 +218,30 @@ export function buildEnvironmentDetails(level: Level): void {
   // A lightweight antenna identifies the existing relay, or the cargo gantry.
   const centerZ = level.mapId === "cargo" ? 8 : level.mapId === "nexus" ? 7 : 6;
   const base =
-    level.mapId === "cargo" ? 10.3 : level.mapId === "nexus" ? 4.35 : 5.65;
+    level.mapId === "cargo" ? 10.18 : level.mapId === "nexus" ? 4.125 : 5.585;
   box("relay antenna", 0, base + 1.4, centerZ, 0.12, 2.8, 0.12, steel);
   box("relay amber beacon", 0, base + 2.82, centerZ, 0.28, 0.18, 0.28, amber);
   for (const y of [base + 0.4, base + 0.9])
     box("antenna crossbar", 0, y, centerZ, 2, 0.07, 0.07, dark);
-  // Outboard rail and treads illustrate the existing raised deck, leaving ramp access open.
+  // The end rails stop walking through the visible bars without blocking the ramp.
   const deckX =
     level.mapId === "cargo" ? 16 : level.mapId === "foundry" ? -16 : 0;
   if (deckX) {
+    const railWidth = level.mapId === "cargo" ? 5.74 : 6.74;
     for (let i = 0; i < 6; i++)
       box("deck tread", deckX - 2.7 + i, 1.112, -17, 0.045, 0.015, 5.6, white);
     for (const z of [-19.85, -14.15]) {
-      box("deck perimeter rail", deckX, 1.8, z, 5.7, 0.07, 0.07, steel);
-      for (const x of [deckX - 2.7, deckX + 2.7])
-        box("rail post", x, 1.45, z, 0.07, 0.7, 0.07, steel);
+      level.box(
+        "deck perimeter rail",
+        new Vector3(deckX, 1.8, z),
+        new Vector3(railWidth, 0.11, 0.1),
+        steel,
+      );
+      for (const x of [
+        deckX - railWidth / 2 + 0.08,
+        deckX + railWidth / 2 - 0.08,
+      ])
+        box("rail post", x, 1.45, z, 0.08, 0.74, 0.08, steel);
     }
   }
   // Each sector has its own distant silhouette and wayfinding, without new collision.
@@ -238,8 +249,8 @@ export function buildEnvironmentDetails(level: Level): void {
   if (level.mapId === "cargo") {
     // Loading bay: stacked portal frames echo the existing crane and containers.
     for (const z of [-8, 4, 16]) {
-      for (const x of [-18.5, 18.5]) {
-        box("loading portal upright", x, 6.4, z, 0.34, 4.6, 0.5, steel);
+      for (const x of [-21.42, 21.42]) {
+        box("loading portal upright", x, 6.3, z, 0.38, 5.1, 0.5, steel);
         box(
           "loading portal lamp",
           x + (x < 0 ? 0.2 : -0.2),
@@ -251,11 +262,7 @@ export function buildEnvironmentDetails(level: Level): void {
           amber,
         );
       }
-      box("loading portal crossmember", 0, 8.7, z, 37.3, 0.3, 0.5, dark);
-    }
-    for (const x of [-12, 12]) {
-      box("loading dock fascia", x, 5.4, 20.9, 8.2, 0.7, 0.12, paint);
-      box("loading dock identifier", x, 5.35, 20.8, 2.8, 0.09, 0.04, white);
+      box("loading portal crossmember", 0, 8.7, z, 43.05, 0.3, 0.5, dark);
     }
   } else if (level.mapId === "nexus") {
     // Lab: four observation bays and cool repeated instrument strips.
@@ -265,13 +272,13 @@ export function buildEnvironmentDetails(level: Level): void {
       [-11, 10, 4],
       [12, 12, 8],
     ]) {
-      const front = z - depth / 2 - 0.1;
-      box("lab observation window", x, 2.2, front, 3, 0.85, 0.045, dark);
+      const front = z - depth / 2 - 0.06;
+      box("lab observation window", x, 2.2, front, 3, 0.85, 0.13, dark);
       box(
         "lab observation glass",
         x,
         2.2,
-        front - 0.03,
+        front - 0.07,
         2.72,
         0.63,
         0.018,
@@ -281,7 +288,7 @@ export function buildEnvironmentDetails(level: Level): void {
         "lab observation header",
         x,
         2.68,
-        front - 0.02,
+        front - 0.06,
         3.2,
         0.08,
         0.04,
@@ -292,15 +299,18 @@ export function buildEnvironmentDetails(level: Level): void {
           "lab window bracket",
           x + side * 1.55,
           2.2,
-          front - 0.025,
+          front - 0.06,
           0.09,
           1.06,
           0.055,
           white,
         );
     }
-    for (const x of [-16, 0, 16])
-      box("lab ceiling index", x, 8.83, 18, 3.5, 0.075, 0.26, blue);
+    for (const x of [-6, 6])
+      for (const z of [-4, 8])
+        box("rail suspension", x, 8.17, z, 0.14, 2.08, 0.14, steel);
+    for (const x of [-14, 0, 14])
+      box("lab ceiling index", x, 8.985, 19, 3.5, 0.06, 0.26, blue);
   } else {
     // Foundry: upper gallery heat baffles and amber service guides.
     for (const x of [-12, 12])
@@ -321,23 +331,80 @@ export function buildEnvironmentDetails(level: Level): void {
     for (const x of [-14.5, 14.5])
       box("foundry gallery label", x, 5.32, 8, 0.18, 0.08, 10.5, white);
   }
-  level.sign(
-    "RELAY / TRAINING SYSTEMS",
-    new Vector3(-14, 7.15, 21.38),
-    10,
-    0.65,
-    c.ivory,
+  const cargo = level.mapId === "cargo";
+  const foundry = level.mapId === "foundry";
+  // The relay tower would hide a centered Foundry label from the entry.
+  const rearBoardX = foundry ? -7.6 : 0;
+  const rearBoardY = cargo ? 4.95 : 6.66;
+  // The panels overlap the back wall or its mounts, and labels sit on their inner face.
+  const boardZ = 21.33,
+    boardDepth = 0.6,
+    textZ = 21.018;
+  box(
+    "rear title panel",
+    rearBoardX,
+    rearBoardY,
+    boardZ,
+    foundry ? 7.55 : 13.6,
+    2.1,
+    boardDepth,
+    dark,
   );
+  if (cargo)
+    for (const x of [-5.2, 5.2])
+      box("rear title mount", x, 4.2, 21.48, 0.42, 2.9, 0.25, steel);
+  const mainTitle = foundry ? "SECTOR 07" : theme.title;
+  const subtitle = cargo ? "PORT 12 / LOADING" : "NEXUS / BIO SYSTEMS";
+  if (foundry)
+    level.sign(
+      mainTitle,
+      new Vector3(rearBoardX, rearBoardY, textZ),
+      7,
+      1.8,
+      c.ivory,
+    );
+  else {
+    level.sign(
+      mainTitle,
+      new Vector3(0, rearBoardY + 0.45, textZ),
+      12,
+      1.28,
+      c.ivory,
+    );
+    level.sign(
+      subtitle,
+      new Vector3(0, rearBoardY - 0.51, textZ),
+      11.4,
+      0.7,
+      c.blue,
+    );
+  }
+  const labelY = cargo ? 3.48 : 6.62;
+  for (const [x, label, color] of [
+    [foundry ? -16 : -14, "RELAY / TRAINING SYSTEMS", c.ivory],
+    [14, "LIVE SIMULATION", c.amber],
+  ] as const) {
+    box(
+      "rear wayfinding panel",
+      x,
+      labelY,
+      boardZ,
+      8.5,
+      0.75,
+      boardDepth,
+      dark,
+    );
+    level.sign(label, new Vector3(x, labelY, textZ), 7.9, 0.62, color);
+  }
   level.sign(
     "ENTRY  /  01",
-    new Vector3(0, 3.8, -21.25),
+    new Vector3(0, 3.8, -21.485),
     6,
     0.75,
     c.blue,
     false,
     Math.PI,
   );
-  level.sign("LIVE SIMULATION", new Vector3(14, 7.15, 21.37), 8, 0.65, c.amber);
   if (level.mapId === "foundry") {
     const heat = level.material("furnace glow", "#ff8a32", "#ff631f");
     for (const x of [-12, 12]) {
@@ -358,13 +425,13 @@ export function buildEnvironmentDetails(level: Level): void {
         box("exhaust band", x, 8.8, z, 1.55, 0.22, 1.55, amber);
       }
     }
-    level.sign(
-      "SMELTING / 1400°",
-      new Vector3(-12, 4.2, 0.15),
-      5.5,
-      0.6,
-      theme.glow,
-    );
+    for (const [x, label] of [
+      [-12, "SMELTING / 1400°"],
+      [12, "RELAY / CONTROL"],
+    ] as const) {
+      box("furnace identification plate", x, 4.2, 0.42, 6.22, 0.61, 0.22, dark);
+      level.sign(label, new Vector3(x, 4.2, 0.298), 5.8, 0.52, theme.glow);
+    }
   } else if (level.mapId === "cargo") {
     for (const x of [-29, 29])
       for (let i = 0; i < 5; i++) {
@@ -380,28 +447,14 @@ export function buildEnvironmentDetails(level: Level): void {
         );
       }
     for (const x of [-18, 0, 18]) {
-      box("yard floodlight pole", x, 7.6, 21, 0.2, 7, 0.2, steel);
-      box("yard floodlight", x, 11.1, 21, 2.5, 0.25, 0.6, white);
+      box("yard floodlight pole", x, 7.25, 21.48, 0.2, 7.65, 0.2, steel);
+      box("yard floodlight", x, 11.1, 21.42, 2.5, 0.25, 0.6, white);
     }
-    level.sign(
-      "PORT 12 / LOADING",
-      new Vector3(0, 3.4, 21.35),
-      13,
-      1.2,
-      c.ivory,
-    );
   } else {
     for (const x of [-4, 4])
       for (const z of [-11, 1, 14]) {
-        box("lab ceiling ring", x, 7.8, z, 6, 0.13, 0.3, blue);
+        box("lab ceiling ring", x, 7.21, z, 6, 0.13, 0.3, blue);
       }
-    level.sign(
-      "NEXUS / BIO SYSTEMS",
-      new Vector3(0, 6.6, 21.32),
-      14,
-      1,
-      c.blue,
-    );
   }
   // Merge static decorative meshes by material, with no decorative shadow casters.
   for (const [material, meshes] of groups) {

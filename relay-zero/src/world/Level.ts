@@ -22,6 +22,8 @@ import {
   Ray,
   TransformNode,
   Light,
+  VertexBuffer,
+  VertexData,
 } from "@babylonjs/core";
 export class Level {
   solids: Mesh[] = [];
@@ -104,17 +106,27 @@ export class Level {
         wall,
       );
     for (let x = -20; x <= 20; x += 4) {
-      this.box(
-        "floor seam",
-        new Vector3(x, 0.012, 0),
-        new Vector3(0.025, 0.012, 44),
-        trim,
-        false,
-      );
+      // Keep the entry stencil and the Foundry floor lettering clear.
+      const runs =
+        x === 0
+          ? [
+              [-22, -15.55],
+              [-10.3, 22],
+            ]
+          : [[-22, 22]];
+      for (const [start, end] of runs)
+        this.box(
+          "floor seam",
+          new Vector3(x, 0.012, (start + end) / 2),
+          new Vector3(0.025, 0.012, end - start),
+          trim,
+          false,
+        );
+      const columnHeight = mapId === "cargo" ? 4 : 8;
       this.box(
         "column",
-        new Vector3(x, 4, 21.35),
-        new Vector3(0.32, 8, 0.4),
+        new Vector3(x, columnHeight / 2, 21.35),
+        new Vector3(0.32, columnHeight, 0.4),
         trim,
       );
     }
@@ -137,13 +149,6 @@ export class Level {
         [6, 20],
       ].map(([x, z]) => new Vector3(x, 0, z));
       buildAdditionalMap(this, mapId, { dark, accent: orange, trim, light });
-      this.sign(
-        theme.title,
-        new Vector3(0, 5.7, 21.4),
-        15,
-        2.1,
-        gameTheme.colors.ivory,
-      );
       for (const x of [-3, 3])
         this.box(
           "spawn marking",
@@ -197,7 +202,7 @@ export class Level {
       new Vector3(2.8, 5, 2.8),
       trim,
     );
-    for (const x of [-1.48, 1.48])
+    for (const x of [-1.432, 1.432])
       this.box(
         "relay light",
         new Vector3(x, 3, 6),
@@ -239,25 +244,18 @@ export class Level {
     }
     // A low raised firing deck with a continuous ramp, no stair snagging.
     this.box("deck", new Vector3(-16, 0.55, -17), new Vector3(7, 1.1, 6), trim);
-    const ramp = this.box(
-      "ramp",
-      new Vector3(-10.8, 0.37, -17),
-      new Vector3(4.1, 0.28, 5.8),
-      trim,
-    );
-    ramp.rotation.z = -Math.atan(1.1 / 4);
-    ramp.computeWorldMatrix(true);
-    for (const x of [-20, 20])
+    this.accessRamp("ramp", -8.4, -12.5, -17, 5.8, 1.1, trim);
+    for (const side of [-1, 1])
       for (const z of [-16, -6, 5, 16]) {
         this.box(
           "wall buttress",
-          new Vector3(x, 2, z),
-          new Vector3(1.1, 4, 0.8),
+          new Vector3(side * 20.6, 2, z),
+          new Vector3(2.3, 4, 0.8),
           trim,
         );
         this.box(
           "wall beacon",
-          new Vector3(x + (x < 0 ? 0.57 : -0.57), 2.9, z),
+          new Vector3(side * 19.43, 2.9, z),
           new Vector3(0.05, 1, 0.25),
           light,
           false,
@@ -273,23 +271,8 @@ export class Level {
       );
     }
     this.sign(
-      "SECTOR 07",
-      new Vector3(0, 5.7, 21.43),
-      14,
-      2.4,
-      gameTheme.colors.ivory,
-    );
-    this.sign(
-      "RELAY / CONTROL",
-      new Vector3(-12, 2.8, 0.43),
-      6,
-      0.85,
-      gameTheme.colors.ivory,
-    );
-    this.sign("07", new Vector3(12, 2.5, 0.43), 3, 2.3, gameTheme.colors.amber);
-    this.sign(
       "HOLD THE RELAY",
-      new Vector3(0, 0.025, -11),
+      new Vector3(0, 0.018, -11),
       7,
       1.2,
       gameTheme.colors.ivory,
@@ -405,13 +388,42 @@ export class Level {
     if (solid) {
       this.solids.push(m);
       if (
-        /^(relay core|relay foundation|nexus core|nexus plinth|gallery|cover|cargo container|lab chamber|crane leg|server column|deck|loading deck)$/.test(
+        /^(relay core|relay foundation|nexus core|nexus plinth|gallery|cover|cargo container|lab chamber|crane leg|server column|deck|loading deck|ramp|loading ramp)$/.test(
           name,
         )
       )
         this.shadows.addShadowCaster(m);
     }
     return m;
+  }
+
+  accessRamp(
+    name: string,
+    lowX: number,
+    highX: number,
+    z: number,
+    width: number,
+    rise: number,
+    material: Material,
+  ): void {
+    const center = (lowX + highX) / 2;
+    const ramp = this.box(
+      name,
+      new Vector3(center, 0, z),
+      new Vector3(Math.abs(highX - lowX), 1, width),
+      material,
+    );
+    const points = ramp.getVerticesData(VertexBuffer.PositionKind)!;
+    for (let i = 0; i < points.length; i += 3)
+      points[i + 1] =
+        points[i + 1] > 0
+          ? ((points[i] + center - lowX) / (highX - lowX)) * rise
+          : -0.12;
+    // The visible top joins both surfaces exactly, and the underside stays below the floor.
+    const normals: number[] = [];
+    VertexData.ComputeNormals(points, ramp.getIndices()!, normals);
+    ramp.setVerticesData(VertexBuffer.PositionKind, points);
+    ramp.setVerticesData(VertexBuffer.NormalKind, normals);
   }
   sign(
     text: string,

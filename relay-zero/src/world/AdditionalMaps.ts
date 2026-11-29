@@ -50,7 +50,7 @@ export function buildAdditionalMap(
           "container rib",
           x + k * 0.8,
           1.7,
-          z - d / 2 - 0.06,
+          z - d / 2 - 0.035,
           0.08,
           3.25,
           0.08,
@@ -61,7 +61,7 @@ export function buildAdditionalMap(
         "cargo beacon",
         x,
         2.6,
-        z - d / 2 - 0.115,
+        z - d / 2 - 0.075,
         1.6,
         0.1,
         0.03,
@@ -79,11 +79,10 @@ export function buildAdditionalMap(
       box("supply crate", x, 0.7, z, 2.3, 1.4, 2.3, dark);
     // Elevated entry deck, reached by a continuous ramp.
     box("loading deck", 16, 0.55, -17, 6, 1.1, 6, trim);
-    const ramp = box("loading ramp", 11, 0.37, -17, 4.1, 0.28, 5.8, trim);
-    ramp.rotation.z = Math.atan(1.1 / 4);
+    level.accessRamp("loading ramp", 8.9, 13, -17, 5.8, 1.1, trim);
     for (const x of [-18, 18]) box("crane leg", x, 5, 8, 0.65, 10, 0.65, trim);
     box("crane crossbeam", 0, 9.8, 8, 37, 0.8, 0.85, accent, false);
-    box("crane trolley", -3, 8.9, 8, 2, 1, 1.7, dark, false);
+    box("crane trolley", -3, 8.93, 8, 2, 1, 1.7, dark, false);
     for (const z of [-12, 0, 12])
       for (const x of [-19, 19])
         box("lane light", x, 0.028, z, 0.09, 0.016, 5, light, false);
@@ -119,7 +118,7 @@ export function buildAdditionalMap(
         "lab illuminated panel",
         x,
         2,
-        z - depth / 2 - 0.035,
+        z - depth / 2 - 0.017,
         width - 1,
         1.6,
         0.045,
@@ -130,7 +129,7 @@ export function buildAdditionalMap(
         "lab status line",
         x,
         3,
-        z - depth / 2 - 0.07,
+        z - depth / 2 - 0.01,
         width - 1,
         0.08,
         0.025,
@@ -140,9 +139,9 @@ export function buildAdditionalMap(
     }
     box("nexus plinth", 0, 0.3, 7, 4.6, 0.6, 4.6, trim);
     box("nexus core", 0, 2.1, 7, 2.1, 3.6, 2.1, accent);
-    for (const x of [-1.15, 1.15])
+    for (const x of [-1.083, 1.083])
       box("core light", x, 2.2, 7, 0.08, 2.6, 0.13, light, false);
-    box("core crown", 0, 4.1, 7, 3.4, 0.25, 3.4, trim, false);
+    box("core crown", 0, 4.015, 7, 3.4, 0.25, 3.4, trim, false);
     for (const [x, z] of [
       [-5, 1],
       [5, 1],
@@ -160,7 +159,7 @@ export function buildAdditionalMap(
             "server indicator",
             x,
             1 + k * 0.5,
-            z - 1.035,
+            z - 1.008,
             0.7,
             0.08,
             0.025,
@@ -170,7 +169,7 @@ export function buildAdditionalMap(
       }
     for (const x of [-6, 6]) {
       box("overhead rail", x, 7, 2, 0.25, 0.3, 32, trim, false);
-      box("overhead strip", x, 6.82, 2, 0.14, 0.03, 6, light, false);
+      box("overhead strip", x, 6.84, 2, 0.14, 0.03, 6, light, false);
     }
   }
 }

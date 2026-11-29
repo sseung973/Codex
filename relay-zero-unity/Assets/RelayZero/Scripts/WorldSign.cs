@@ -15,7 +15,7 @@ namespace RelayZero
         {
             text = gameObject.AddComponent<TextMesh>();
             text.text = sign.text;
-            text.font = Data.TextFont(sign.text);
+            text.font = Data.TextFont(sign.text, strong: true);
             text.fontSize = 64;
             text.characterSize = 1;
             text.anchor = TextAnchor.MiddleCenter;

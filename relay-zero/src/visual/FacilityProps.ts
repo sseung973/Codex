@@ -35,7 +35,7 @@ export function buildFacilityProps(level: Level, box: DetailBox): void {
   // Consoles are inset into the front wall, not placed across a walkable lane.
   for (const x of [-7, 7]) {
     const z = -21.38;
-    box("console housing", x, 1.12, z, 1.25, 1.9, 0.12, frame);
+    box("console housing", x, 1.12, -21.45, 1.25, 1.9, 0.26, frame);
     box("console face", x, 0.85, z + 0.09, 1.08, 1.22, 0.06, shell);
     box("console screen surround", x, 1.68, z + 0.09, 1.08, 0.63, 0.06, trim);
     box("console glass", x, 1.68, z + 0.13, 0.94, 0.49, 0.025, screen);
@@ -80,7 +80,7 @@ export function buildFacilityProps(level: Level, box: DetailBox): void {
       // A pale inset, recessed handle, latches and corner caps establish a supply-case family.
       for (const side of [-1, 1]) {
         const z = p.z + side * (b.z + 0.018);
-        box("case inset", p.x, p.y, z, b.x * 1.5, b.y * 1.45, 0.025, shell);
+        box("case inset", p.x, p.y, z, b.x * 1.5, b.y * 1.45, 0.042, shell);
         box(
           "case grip recess",
           p.x,
@@ -125,13 +125,22 @@ export function buildFacilityProps(level: Level, box: DetailBox): void {
         }
       }
     }
-    if (/gallery$|lab chamber|server column/.test(solid.name)) {
-      const z = p.z - b.z - 0.025;
-      const width = Math.min(1.35, b.x * 1.5);
-      box("power service cabinet", p.x, 1.3, z, width, 2.3, 0.035, frame);
-      box(
+    if (solid.name === "lab chamber") {
+      // Keep the cabinet below the observation window and attached to the chamber.
+      const z = p.z - b.z - 0.018;
+      const width = 1.35;
+      const cabinet = (
+        name: string,
+        y: number,
+        face: number,
+        w: number,
+        h: number,
+        d: number,
+        mat: Material,
+      ) => box(name, p.x, y * 0.59, face, w, h * 0.59, d, mat);
+      cabinet("power service cabinet", 1.3, z, width, 2.3, 0.043, frame);
+      cabinet(
         "power cabinet panel",
-        p.x,
         1.3,
         z - 0.027,
         width * 0.85,
@@ -139,9 +148,8 @@ export function buildFacilityProps(level: Level, box: DetailBox): void {
         0.025,
         shell,
       );
-      box(
+      cabinet(
         "generator vent recess",
-        p.x,
         1.82,
         z - 0.045,
         width * 0.66,
@@ -150,9 +158,8 @@ export function buildFacilityProps(level: Level, box: DetailBox): void {
         rubber,
       );
       for (let i = 0; i < 5; i++)
-        box(
+        cabinet(
           "generator vent blade",
-          p.x,
           1.57 + i * 0.11,
           z - 0.06,
           width * 0.61,
@@ -160,9 +167,8 @@ export function buildFacilityProps(level: Level, box: DetailBox): void {
           0.024,
           trim,
         );
-      box(
+      cabinet(
         "generator service stripe",
-        p.x,
         1.22,
         z - 0.046,
         width * 0.75,
@@ -170,9 +176,8 @@ export function buildFacilityProps(level: Level, box: DetailBox): void {
         0.017,
         amber,
       );
-      box(
+      cabinet(
         "generator base",
-        p.x,
         0.32,
         z - 0.05,
         width * 0.7,
